@@ -21,6 +21,18 @@ export const verifyToken = (token: string) => {
 };
 
 export const authMiddleware = (req: AuthRequest, res: Response, next: NextFunction) => {
+  // Allow authenticated Master HQ proxy requests presenting the shared branch secret key
+  const branchKey = req.headers['x-branch-key'];
+  const masterSecret = process.env.BRANCH_API_KEY || process.env.MASTER_ADMIN_KEY || 'miracle-secret-key-2026';
+  if (typeof branchKey === 'string' && masterSecret && branchKey === masterSecret) {
+    req.user = {
+      id: 'master-hq-proxy',
+      username: 'master-hq',
+      name: 'Master HQ',
+    };
+    return next();
+  }
+
   let token = '';
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {

@@ -33,6 +33,31 @@ export const getAuthToken = () => localStorage.getItem('auth_token');
 export const setAuthToken = (token: string) => localStorage.setItem('auth_token', token);
 export const removeAuthToken = () => localStorage.removeItem('auth_token');
 
+// Active remote branch proxy target when Admin Mode switches to a non-HQ branch
+let activeRemoteBranchId: string | null = null;
+
+export const getActiveRemoteBranchId = () => activeRemoteBranchId;
+
+export const setActiveRemoteBranchId = (branchId: string | null) => {
+  const normalized = branchId || null;
+  if (activeRemoteBranchId !== normalized) {
+    activeRemoteBranchId = normalized;
+    clearApiCache();
+  }
+};
+
+const resolveBranchRequest = (endpoint: string) => {
+  const isProxied =
+    Boolean(activeRemoteBranchId) &&
+    !endpoint.startsWith('/auth') &&
+    !endpoint.startsWith('/master-admin');
+  const effectiveEndpoint = isProxied
+    ? `/master-admin/branches/${activeRemoteBranchId}/proxy${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
+    : endpoint;
+  const cacheKey = `${isProxied ? activeRemoteBranchId : 'local'}:${endpoint}`;
+  return { isProxied, effectiveEndpoint, cacheKey };
+};
+
 // In-Memory API Response Cache for instant 0ms loads
 const apiMemoryCache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -42,14 +67,20 @@ export const clearApiCache = () => {
 };
 
 export const peekApiCache = (endpoint: string) => {
-  const cached = apiMemoryCache.get(endpoint);
+  const { cacheKey } = resolveBranchRequest(endpoint);
+  const cached = apiMemoryCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
     return cached.data;
   }
   return null;
 };
 
-const fetchApiNetwork = async (endpoint: string, options: RequestInit = {}, retries = 1): Promise<any> => {
+const fetchApiNetwork = async (
+  endpoint: string,
+  options: RequestInit = {},
+  retries = 1,
+  isProxied = false
+): Promise<any> => {
   const token = getAuthToken();
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
@@ -66,7 +97,7 @@ const fetchApiNetwork = async (endpoint: string, options: RequestInit = {}, retr
 
     const data = await response.json();
     if (!response.ok) {
-      if (response.status === 401 || data.message?.toLowerCase().includes('token')) {
+      if (!isProxied && (response.status === 401 || data.message?.toLowerCase().includes('token'))) {
         removeAuthToken();
       }
       throw new Error(data.message || 'API request failed');
@@ -76,7 +107,7 @@ const fetchApiNetwork = async (endpoint: string, options: RequestInit = {}, retr
   } catch (err: any) {
     if (retries > 0) {
       await new Promise((res) => setTimeout(res, 500));
-      return fetchApiNetwork(endpoint, options, retries - 1);
+      return fetchApiNetwork(endpoint, options, retries - 1, isProxied);
     }
     throw err;
   }
@@ -85,6 +116,7 @@ const fetchApiNetwork = async (endpoint: string, options: RequestInit = {}, retr
 // Utility API fetch wrapper with instant memory cache & auto-retry
 const fetchApi = async (endpoint: string, options: RequestInit = {}, retries = 1): Promise<any> => {
   const method = (options.method || 'GET').toUpperCase();
+  const { isProxied, effectiveEndpoint, cacheKey } = resolveBranchRequest(endpoint);
 
   // Invalidate cache on mutations
   if (method !== 'GET') {
@@ -93,21 +125,21 @@ const fetchApi = async (endpoint: string, options: RequestInit = {}, retries = 1
 
   // Serve GET requests instantly from cache if fresh
   if (method === 'GET') {
-    const cached = apiMemoryCache.get(endpoint);
+    const cached = apiMemoryCache.get(cacheKey);
     if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
       // Revalidate silently in background
-      fetchApiNetwork(endpoint, options, 0)
+      fetchApiNetwork(effectiveEndpoint, options, 0, isProxied)
         .then((freshData) => {
-          apiMemoryCache.set(endpoint, { data: freshData, timestamp: Date.now() });
+          apiMemoryCache.set(cacheKey, { data: freshData, timestamp: Date.now() });
         })
         .catch(() => {});
       return cached.data;
     }
   }
 
-  const data = await fetchApiNetwork(endpoint, options, retries);
+  const data = await fetchApiNetwork(effectiveEndpoint, options, retries, isProxied);
   if (method === 'GET') {
-    apiMemoryCache.set(endpoint, { data, timestamp: Date.now() });
+    apiMemoryCache.set(cacheKey, { data, timestamp: Date.now() });
   }
   return data;
 };
@@ -904,7 +936,14 @@ export const fetchDashboardStats = async (params: {
     if (apiRes && apiRes.success) {
       return apiRes;
     }
-  } catch (err) {}
+    if (activeRemoteBranchId) {
+      throw new Error(apiRes?.message || 'Failed to fetch remote branch dashboard');
+    }
+  } catch (err) {
+    if (activeRemoteBranchId) {
+      throw err;
+    }
+  }
 
   const localOrders = getMockOrders();
   const localCustomers = getMockCustomers();
@@ -1168,11 +1207,14 @@ export const fetchSettings = async () => {
     const token = getAuthToken();
     const endpoint = token ? '/settings' : '/settings/public';
     const res = await fetchApi(endpoint);
-    if (res && res.success && res.setting) {
+    if (!activeRemoteBranchId && res && res.success && res.setting) {
       saveMockSettings(res.setting);
     }
     return res;
   } catch (err) {
+    if (activeRemoteBranchId) {
+      throw err;
+    }
     return { success: true, setting: getMockSettings() };
   }
 };
@@ -1671,7 +1713,7 @@ export const fetchMachineUtilityAnalyticsApi = async (params: any = {}) => {
 let isPrewarmingDone = false;
 
 export const prefetchAllAppData = async () => {
-  if (isPrewarmingDone) return;
+  if (isPrewarmingDone || activeRemoteBranchId) return;
   isPrewarmingDone = true;
 
   try {

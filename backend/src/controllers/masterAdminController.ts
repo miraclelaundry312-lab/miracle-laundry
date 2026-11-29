@@ -497,3 +497,89 @@ export const broadcastPricingToAllBranches = async (req: Request, res: Response)
     res.status(500).json({ success: false, message: error.message || 'Failed to broadcast pricing' });
   }
 };
+
+/**
+ * 8. Proxy API Requests to a Registered Remote Branch
+ * Allows HQ Admin Mode to render the full dashboard & management UI for any branch.
+ */
+export const proxyToBranch = async (req: Request, res: Response) => {
+  try {
+    const { branchId } = req.params;
+    const rawSubPath = (req.params[0] || '').replace(/^\/+/, '');
+
+    if (!rawSubPath || rawSubPath.includes('..')) {
+      return res.status(400).json({ success: false, message: 'Invalid branch proxy path' });
+    }
+    if (rawSubPath.startsWith('auth/') || rawSubPath === 'auth' || rawSubPath.startsWith('master-admin')) {
+      return res.status(403).json({ success: false, message: 'Cannot proxy auth or master-admin routes' });
+    }
+
+    const branch = await BranchRegistry.findById(branchId);
+    if (!branch) {
+      return res.status(404).json({ success: false, message: 'Branch not found' });
+    }
+    if (branch.isSelf) {
+      return res.status(400).json({ success: false, message: 'Primary HQ branch does not require proxying' });
+    }
+
+    const cleanUrl = normalizeBranchUrl(branch.url);
+    const queryIndex = req.originalUrl.indexOf('?');
+    const queryString = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : '';
+    const targetUrl = `${cleanUrl}/api/${rawSubPath}${queryString}`;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+
+    const method = req.method.toUpperCase();
+    const fetchOptions: RequestInit = {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-branch-key': branch.apiKey || 'miracle-secret-key-2026',
+      },
+      signal: controller.signal,
+    };
+
+    if (method !== 'GET' && method !== 'HEAD' && req.body !== undefined) {
+      fetchOptions.body = JSON.stringify(req.body);
+    }
+
+    const remoteRes = await fetch(targetUrl, fetchOptions);
+    clearTimeout(timeout);
+
+    if (remoteRes.status === 401) {
+      return res.status(502).json({
+        success: false,
+        message: `Branch "${branch.name}" rejected HQ access (401). Ensure the branch is updated and its BRANCH_API_KEY matches.`,
+      });
+    }
+
+    const contentType = remoteRes.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const data = await parseBranchJson(remoteRes, targetUrl);
+      return res.status(remoteRes.status).json(data);
+    }
+
+    const textBody = await remoteRes.text();
+    if (contentType.includes('text/html') || textBody.trimStart().startsWith('<!')) {
+      return res.status(502).json({
+        success: false,
+        message: `Branch "${branch.name}" returned HTML instead of API JSON from ${targetUrl}.`,
+      });
+    }
+
+    if (contentType) {
+      res.setHeader('Content-Type', contentType);
+    }
+    return res.status(remoteRes.status).send(textBody);
+  } catch (error: any) {
+    const isTimeout = error.name === 'AbortError';
+    console.error('[Branch Proxy Error]:', error);
+    return res.status(isTimeout ? 504 : 502).json({
+      success: false,
+      message: isTimeout
+        ? 'Remote branch took too long to respond (12s timeout). If on Render free tier, it may be waking up—please retry.'
+        : error.message || 'Failed to reach remote branch',
+    });
+  }
+};

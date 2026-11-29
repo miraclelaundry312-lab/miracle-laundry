@@ -7,6 +7,7 @@ import {
   deleteBranch,
   testBranchConnection,
   broadcastPricingToAllBranches,
+  proxyToBranch,
 } from '../controllers/masterAdminController';
 import { authMiddleware } from '../middleware/auth';
 
@@ -26,6 +27,9 @@ router.delete('/branches/:id', deleteBranch);
 
 // Live Connection Tester
 router.post('/branches/test', testBranchConnection);
+
+// Proxy API calls to a remote branch backend (used when viewing a remote branch in Admin Mode)
+router.all('/branches/:branchId/proxy/*', proxyToBranch);
 
 // Central Pricing & Promotional Discount Broadcast
 router.post('/broadcast-pricing', broadcastPricingToAllBranches);

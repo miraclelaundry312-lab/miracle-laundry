@@ -29,6 +29,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 
 const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
+  const { isAdminMode, selectedBranchId } = useBranch();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = React.useState<boolean>(
     () => localStorage.getItem('sidebar_collapsed') === 'true'
   );
@@ -66,7 +67,9 @@ const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <Header isSidebarCollapsed={isSidebarCollapsed} onToggleSidebar={toggleSidebar} />
 
         <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
-          <div className="max-w-7xl mx-auto">{children}</div>
+          <div key={isAdminMode ? selectedBranchId : 'local'} className="max-w-7xl mx-auto">
+            {children}
+          </div>
         </main>
 
         {/* Mobile Bottom Bar */}

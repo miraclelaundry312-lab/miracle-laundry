@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { fetchMasterAdminDashboardApi } from '../services/api';
+import { fetchMasterAdminDashboardApi, setActiveRemoteBranchId } from '../services/api';
 import { MasterDashboardData, BranchDataNode } from '../types';
 import { useAuth } from './AuthContext';
 
@@ -73,6 +73,11 @@ export const BranchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     selectedBranchId === 'all'
       ? null
       : branches.find((b) => b._id === selectedBranchId) || null;
+
+  // Synchronously keep API proxy target aligned before child effects run
+  const targetRemoteBranchId =
+    isAdminMode && selectedBranch && !selectedBranch.isSelf ? selectedBranch._id : null;
+  setActiveRemoteBranchId(targetRemoteBranchId);
 
   return (
     <BranchContext.Provider
