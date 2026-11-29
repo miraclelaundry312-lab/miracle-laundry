@@ -4,6 +4,34 @@ import Service from '../models/Service';
 import { calculateLocalBranchSummary } from './branchController';
 
 /**
+ * Normalize a branch backend URL to its base origin (e.g. stripping "/dashboard" or trailing slashes).
+ */
+const normalizeBranchUrl = (rawUrl: string): string => {
+  const trimmed = rawUrl.trim();
+  try {
+    const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    return new URL(withProtocol).origin;
+  } catch {
+    return trimmed.replace(/\/+$/, '');
+  }
+};
+
+/**
+ * Parse a fetch response as JSON and surface a clear diagnostic if HTML/non-JSON is returned.
+ */
+const parseBranchJson = async (response: globalThis.Response, targetUrl: string): Promise<any> => {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    const preview = text.trim().slice(0, 60).replace(/\s+/g, ' ');
+    throw new Error(
+      `Invalid response from ${targetUrl} (received non-JSON starting with "${preview}"). Ensure the Branch URL is the base Render URL without "/dashboard" or page paths.`
+    );
+  }
+};
+
+/**
  * Fetch branch summary from a remote or local branch.
  */
 const fetchSingleBranchSummary = async (branch: any) => {
@@ -46,7 +74,7 @@ const fetchSingleBranchSummary = async (branch: any) => {
 
   // Remote branch HTTP fetch
   try {
-    const cleanUrl = branch.url.replace(/\/+$/, '');
+    const cleanUrl = normalizeBranchUrl(branch.url);
     const targetUrl = `${cleanUrl}/api/branch/summary`;
 
     const controller = new AbortController();
@@ -83,7 +111,7 @@ const fetchSingleBranchSummary = async (branch: any) => {
       };
     }
 
-    const data: any = await res.json();
+    const data: any = await parseBranchJson(res, targetUrl);
     return {
       _id: branch._id,
       name: branch.name,
@@ -243,7 +271,7 @@ export const addBranch = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'Branch URL is required' });
     }
 
-    const cleanUrl = url.trim().replace(/\/+$/, '');
+    const cleanUrl = normalizeBranchUrl(url);
 
     // Check duplicate URL
     const existing = await BranchRegistry.findOne({ url: cleanUrl });
@@ -287,7 +315,7 @@ export const updateBranch = async (req: Request, res: Response) => {
 
     if (name) branch.name = name.trim();
     if (code) branch.code = code.trim().toUpperCase();
-    if (url) branch.url = url.trim().replace(/\/+$/, '');
+    if (url) branch.url = normalizeBranchUrl(url);
     if (apiKey) branch.apiKey = apiKey.trim();
     if (location !== undefined) branch.location = location.trim();
     if (phone !== undefined) branch.phone = phone.trim();
@@ -334,7 +362,7 @@ export const testBranchConnection = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: 'URL is required for testing connection' });
     }
 
-    const cleanUrl = url.trim().replace(/\/+$/, '');
+    const cleanUrl = normalizeBranchUrl(url);
     const startTime = Date.now();
 
     const controller = new AbortController();
@@ -362,7 +390,7 @@ export const testBranchConnection = async (req: Request, res: Response) => {
       });
     }
 
-    const data: any = await response.json();
+    const data: any = await parseBranchJson(response, targetUrl);
     return res.json({
       success: true,
       message: `Connection successful! Reached "${data.branchName || cleanUrl}" in ${pingMs}ms.`,
@@ -420,7 +448,7 @@ export const broadcastPricingToAllBranches = async (req: Request, res: Response)
           }
         } else {
           try {
-            const cleanUrl = branch.url.replace(/\/+$/, '');
+            const cleanUrl = normalizeBranchUrl(branch.url);
             const targetUrl = `${cleanUrl}/api/branch/sync-pricing`;
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 6000);
@@ -437,7 +465,7 @@ export const broadcastPricingToAllBranches = async (req: Request, res: Response)
             clearTimeout(timeout);
 
             if (resp.ok) {
-              const resData: any = await resp.json();
+              const resData: any = await parseBranchJson(resp, targetUrl);
               successfulBranches.push(`${branch.name} (${resData.updatedCount || 0} services)`);
             } else {
               const errText = await resp.text().catch(() => '');

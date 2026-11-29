@@ -136,16 +136,32 @@ export const DeveloperBranchSetupPage: React.FC = () => {
     setIsModalOpen(true);
   };
 
+  const normalizeBranchUrl = (rawUrl: string): string => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return '';
+    try {
+      const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+      return new URL(withProtocol).origin;
+    } catch {
+      return trimmed.replace(/\/+$/, '');
+    }
+  };
+
   const handleTestConnection = async () => {
     if (!formUrl.trim()) {
       showToast('Please enter the Branch Render URL first', 'error');
       return;
     }
 
+    const normalizedUrl = normalizeBranchUrl(formUrl);
+    if (normalizedUrl && normalizedUrl !== formUrl.trim()) {
+      setFormUrl(normalizedUrl);
+    }
+
     setTestingConnection(true);
     setTestResult(null);
     try {
-      const res = await testBranchConnectionApi(formUrl.trim(), formApiKey.trim());
+      const res = await testBranchConnectionApi(normalizedUrl, formApiKey.trim());
       setTestResult({
         tested: true,
         success: Boolean(res.success),
@@ -179,10 +195,11 @@ export const DeveloperBranchSetupPage: React.FC = () => {
 
     setSubmitting(true);
     try {
+      const normalizedUrl = normalizeBranchUrl(formUrl);
       const payload = {
         name: formName.trim(),
         code: formCode.trim().toUpperCase(),
-        url: formUrl.trim(),
+        url: normalizedUrl,
         apiKey: formApiKey.trim(),
         location: formLocation.trim(),
         phone: formPhone.trim(),
@@ -486,6 +503,9 @@ export const DeveloperBranchSetupPage: React.FC = () => {
                     <span>{testingConnection ? 'Testing...' : 'Test Ping'}</span>
                   </button>
                 </div>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Enter only the base Render domain (e.g. <span className="font-mono">https://miracle-laundry-q8nl.onrender.com</span>), without <span className="font-mono">/dashboard</span>.
+                </p>
               </div>
 
               {testResult && (
