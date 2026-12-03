@@ -16,6 +16,8 @@ export interface ISetting extends Document {
   upiId?: string;
   gpayNumber?: string;
   paymentQrUrl?: string;
+  defaultDiscountType?: 'percent' | 'fixed';
+  defaultDiscountValue?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -37,6 +39,8 @@ const SettingSchema: Schema = new Schema(
     upiId: { type: String, default: '9876543210@paytm' },
     gpayNumber: { type: String, default: '9876543210' },
     paymentQrUrl: { type: String, default: '' },
+    defaultDiscountType: { type: String, enum: ['percent', 'fixed'], default: 'percent' },
+    defaultDiscountValue: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true }
 );

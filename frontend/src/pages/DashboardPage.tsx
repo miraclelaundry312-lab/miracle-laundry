@@ -9,7 +9,6 @@ import {
 } from '../services/api';
 import { DashboardStats, Order, OrderStatus, Setting, Customer, Payment, MonthPendingGroup } from '../types';
 import { useBranch } from '../context/BranchContext';
-import { MasterChainDashboardView } from '../components/dashboard/MasterChainDashboardView';
 import { StatusBadge } from '../components/ui/Badge';
 import { OrderDetailModal } from '../components/orders/OrderDetailModal';
 import { InvoiceView } from '../components/invoice/InvoiceView';
@@ -51,7 +50,7 @@ import {
 type CardType = 'orders' | 'payments' | 'active' | 'customers' | 'overdue' | 'delivered_orders';
 
 export const DashboardPage: React.FC = () => {
-  const { selectedBranchId, setSelectedBranchId, selectedBranch, masterData, isAdminMode } = useBranch();
+  const { selectedBranchId, selectedBranch, isAdminMode } = useBranch();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [setting, setSetting] = useState<Setting | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
@@ -289,14 +288,15 @@ export const DashboardPage: React.FC = () => {
   const totalDashPages = Math.ceil(totalDashRecords / dashLimit) || 1;
   const paginatedList = activeList.slice((dashPage - 1) * dashLimit, dashPage * dashLimit);
 
-  // Only render chain overview when Admin Mode is on "All Branches"
+  // If Admin Mode has no branch selected yet, navigate to the standalone Admin Portal
+  useEffect(() => {
+    if (isAdminMode && selectedBranchId === 'all') {
+      navigate('/admin', { replace: true });
+    }
+  }, [isAdminMode, selectedBranchId, navigate]);
+
   if (isAdminMode && selectedBranchId === 'all') {
-    return (
-      <MasterChainDashboardView
-        data={masterData}
-        onSelectBranch={(id) => setSelectedBranchId(id)}
-      />
-    );
+    return null;
   }
 
   return (
@@ -338,10 +338,10 @@ export const DashboardPage: React.FC = () => {
 
           <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={() => setSelectedBranchId('all')}
+              onClick={() => navigate('/admin')}
               className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-all"
             >
-              &larr; View All Branches
+              &larr; Admin Portal
             </button>
             {!selectedBranch.isSelf && selectedBranch.url && (
               <a

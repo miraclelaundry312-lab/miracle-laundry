@@ -1,16 +1,20 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { BranchProvider, useBranch } from './context/BranchContext';
+import { Building2 } from 'lucide-react';
 
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
 import { BottomNav } from './components/layout/BottomNav';
+import { AdminLayout } from './components/layout/AdminLayout';
 
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { AdminPortalPage } from './pages/AdminPortalPage';
+import { MasterChainDashboardView } from './components/dashboard/MasterChainDashboardView';
 import { OrdersPage } from './pages/OrdersPage';
 import { CreateOrderPage } from './pages/CreateOrderPage';
 import { CustomersPage } from './pages/CustomersPage';
@@ -29,7 +33,8 @@ import { NotFoundPage } from './pages/NotFoundPage';
 
 const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
-  const { isAdminMode, selectedBranchId } = useBranch();
+  const { isAdminMode, selectedBranchId, setSelectedBranchId, branches } = useBranch();
+  const navigate = useNavigate();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = React.useState<boolean>(
     () => localStorage.getItem('sidebar_collapsed') === 'true'
   );
@@ -66,6 +71,56 @@ const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <div className="flex-1 flex flex-col h-full overflow-hidden">
         <Header isSidebarCollapsed={isSidebarCollapsed} onToggleSidebar={toggleSidebar} />
 
+        {/* Secondary Branch Switcher Bar (placed cleanly below top nav when in Admin Mode) */}
+        {isAdminMode && (
+          <div className="bg-indigo-50/80 dark:bg-slate-900/95 border-b border-indigo-200/70 dark:border-slate-800 px-4 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate('/admin/branches')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-bold transition-all shrink-0"
+              >
+                <span>&larr; Branches</span>
+              </button>
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 hidden sm:inline">
+                Active Store:
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-indigo-300/70 dark:border-indigo-700/70 rounded-xl py-1 px-2.5 shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+              <Building2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <select
+                value={selectedBranchId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'all') {
+                    setSelectedBranchId('all');
+                    navigate('/admin');
+                  } else {
+                    setSelectedBranchId(val);
+                  }
+                }}
+                className="bg-transparent text-xs font-black text-slate-800 dark:text-slate-100 outline-none cursor-pointer max-w-[190px] sm:max-w-[260px] truncate"
+                title="Switch Branch"
+              >
+                <option value="all" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold">
+                  🏠 Admin Dashboard
+                </option>
+                {branches.map((b) => (
+                  <option
+                    key={b._id}
+                    value={b._id}
+                    className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold"
+                  >
+                    🏢 {b.name} {b.isSelf ? '(HQ)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
         <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
           <div key={isAdminMode ? selectedBranchId : 'local'} className="max-w-7xl mx-auto">
             {children}
@@ -97,6 +152,28 @@ const BranchRouteWrapper: React.FC<{ children: React.ReactNode }> = ({ children 
   return <>{children}</>;
 };
 
+// Standalone Consolidated Overview View (kept accessible from Admin Portal)
+const AdminOverviewWrapper: React.FC = () => {
+  const { masterData, setSelectedBranchId, setIsAdminMode, refreshBranchData } = useBranch();
+  const navigate = useNavigate();
+
+  React.useEffect(() => {
+    setIsAdminMode(true);
+    refreshBranchData();
+  }, []);
+
+  return (
+    <MasterChainDashboardView
+      data={masterData}
+      onSelectBranch={(id) => {
+        setIsAdminMode(true);
+        setSelectedBranchId(id);
+        navigate('/admin/branch');
+      }}
+    />
+  );
+};
+
 export const AppContent: React.FC = () => {
   return (
     <Routes>
@@ -118,9 +195,27 @@ export const AppContent: React.FC = () => {
         }
       />
 
-      {/* Central Admin Access Links (Multi-Branch Chain Overview & Branch Switcher) */}
+      {/* Standalone Admin Portal with Side Nav: Dashboard (/admin) & Branches (/admin/branches) */}
       <Route
         path="/admin"
+        element={
+          <AdminLayout>
+            <AdminOverviewWrapper />
+          </AdminLayout>
+        }
+      />
+      <Route
+        path="/admin/branches"
+        element={
+          <AdminLayout>
+            <AdminPortalPage />
+          </AdminLayout>
+        }
+      />
+      <Route path="/admin/overview" element={<Navigate to="/admin" replace />} />
+      {/* Opened Branch Workspace (Single Login Full POS App) */}
+      <Route
+        path="/admin/branch"
         element={
           <ProtectedLayout>
             <AdminRouteWrapper>
@@ -249,9 +344,9 @@ export const AppContent: React.FC = () => {
       <Route
         path="/admin/network-setup"
         element={
-          <ProtectedLayout>
+          <AdminLayout>
             <DeveloperBranchSetupPage />
-          </ProtectedLayout>
+          </AdminLayout>
         }
       />
       <Route path="/dev-branches" element={<Navigate to="/admin/network-setup" replace />} />

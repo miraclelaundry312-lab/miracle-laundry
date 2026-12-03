@@ -11,6 +11,8 @@ export interface IBranchRegistry extends Document {
   isSelf: boolean;
   isActive: boolean;
   notes: string;
+  defaultDiscountType?: 'percent' | 'fixed';
+  defaultDiscountValue?: number;
   lastSyncedAt?: Date;
   lastStatus?: 'online' | 'offline' | 'untested';
   lastPingMs?: number;
@@ -30,6 +32,8 @@ const BranchRegistrySchema: Schema = new Schema(
     isSelf: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     notes: { type: String, default: '' },
+    defaultDiscountType: { type: String, enum: ['percent', 'fixed'], default: 'percent' },
+    defaultDiscountValue: { type: Number, default: 0, min: 0 },
     lastSyncedAt: { type: Date },
     lastStatus: { type: String, enum: ['online', 'offline', 'untested'], default: 'untested' },
     lastPingMs: { type: Number, default: 0 },

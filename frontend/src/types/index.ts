@@ -98,6 +98,8 @@ export interface Order {
   expectedDeliveryDate: string;
   deliveredAt?: string;
   discount: number;
+  discountType?: 'fixed' | 'percent';
+  discountValue?: number;
   taxPercent: number;
   taxAmount: number;
   subtotal: number;
@@ -142,6 +144,8 @@ export interface Setting {
   upiId?: string;
   gpayNumber?: string;
   paymentQrUrl?: string;
+  defaultDiscountType?: 'percent' | 'fixed';
+  defaultDiscountValue?: number;
 }
 
 export interface MonthPendingGroup {
@@ -227,6 +231,8 @@ export interface BranchRegistry {
   isSelf: boolean;
   isActive: boolean;
   notes?: string;
+  defaultDiscountType?: 'percent' | 'fixed';
+  defaultDiscountValue?: number;
   lastSyncedAt?: string;
   lastStatus?: 'online' | 'offline' | 'untested';
   lastPingMs?: number;
@@ -238,6 +244,8 @@ export interface BranchSummaryStats {
   branchName: string;
   branchCode: string;
   currencySymbol: string;
+  defaultDiscountType?: 'percent' | 'fixed';
+  defaultDiscountValue?: number;
   todaySales: number;
   monthSales: number;
   totalRevenue: number;
@@ -261,6 +269,8 @@ export interface BranchDataNode {
   managerName?: string;
   isSelf: boolean;
   isActive: boolean;
+  defaultDiscountType?: 'percent' | 'fixed';
+  defaultDiscountValue?: number;
   status: 'online' | 'offline';
   pingMs?: number;
   error?: string;

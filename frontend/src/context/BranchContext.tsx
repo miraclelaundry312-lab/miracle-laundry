@@ -20,9 +20,25 @@ const BranchContext = createContext<BranchContextType | undefined>(undefined);
 export const BranchProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuth();
   const [branches, setBranches] = useState<BranchDataNode[]>([]);
-  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
+  const [selectedBranchId, setSelectedBranchIdState] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return sessionStorage.getItem('ml_selected_branch_id') || 'all';
+    }
+    return 'all';
+  });
   const [masterData, setMasterData] = useState<MasterDashboardData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+
+  const setSelectedBranchId = (id: string) => {
+    setSelectedBranchIdState(id);
+    if (typeof window !== 'undefined') {
+      if (id && id !== 'all') {
+        sessionStorage.setItem('ml_selected_branch_id', id);
+      } else {
+        sessionStorage.removeItem('ml_selected_branch_id');
+      }
+    }
+  };
 
   // Admin Mode detection: true if path starts with /admin or was explicitly set
   const [isAdminMode, setIsAdminModeState] = useState<boolean>(() => {

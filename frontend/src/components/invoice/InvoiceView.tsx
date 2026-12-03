@@ -383,7 +383,9 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({ order, setting, onClos
 
               {order.discount > 0 && (
                 <div className="flex justify-between text-emerald-600 font-bold">
-                  <span>Discount:</span>
+                  <span>
+                    Discount{order.discountType === 'percent' && order.discountValue ? ` (${order.discountValue}%)` : ''}:
+                  </span>
                   <span>-{currencySymbol}{order.discount}</span>
                 </div>
               )}

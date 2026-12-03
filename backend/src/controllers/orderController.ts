@@ -8,6 +8,32 @@ import { generateOrderNumber } from '../utils/orderNumberGenerator';
 import { generateQRCodeDataUrl } from '../utils/qrGenerator';
 import { generateInvoicePDFBuffer } from '../utils/pdfGenerator';
 
+/**
+ * Compute rupee discount & normalized discount metadata from subtotal and request payload.
+ */
+const resolveOrderDiscount = (
+  subtotal: number,
+  discount: any,
+  discountType?: any,
+  discountValue?: any
+): { discountAmount: number; discountType: 'fixed' | 'percent'; discountValue: number } => {
+  if (discountType === 'percent') {
+    const pct = Math.min(100, Math.max(0, Number(discountValue) || 0));
+    return {
+      discountAmount: Math.round((subtotal * pct) / 100),
+      discountType: 'percent',
+      discountValue: pct,
+    };
+  }
+  const rawFixed = discountValue !== undefined ? discountValue : discount;
+  const fixedVal = Math.max(0, Number(rawFixed) || 0);
+  return {
+    discountAmount: Math.min(subtotal, fixedVal),
+    discountType: 'fixed',
+    discountValue: fixedVal,
+  };
+};
+
 export const getPublicOrderByNumber = async (req: Request, res: Response) => {
   try {
     let orderNum = (req.query.r as string) || (req.query.orderNumber as string) || req.params.orderNumber || (req.params as any)[0];
@@ -123,7 +149,9 @@ export const createOrder = async (req: Request, res: Response) => {
       newCustomer,
       items,
       expectedDeliveryDate,
-      discount = 0,
+      discount,
+      discountType,
+      discountValue,
       taxPercent = 0,
       advancePaid = 0,
       paymentMethod = 'Pending',
@@ -188,7 +216,21 @@ export const createOrder = async (req: Request, res: Response) => {
     });
 
     const subtotal = processedItems.reduce((acc: number, item: any) => acc + item.subtotal, 0);
-    const disc = Number(discount) || 0;
+
+    // Fall back to branch default discount if caller did not explicitly specify one
+    let effectiveType = discountType;
+    let effectiveValue = discountValue;
+    let effectiveDiscount = discount;
+    if (discount === undefined && discountType === undefined && discountValue === undefined) {
+      const branchSetting = await Setting.findOne();
+      if (branchSetting && Number(branchSetting.defaultDiscountValue || 0) > 0) {
+        effectiveType = branchSetting.defaultDiscountType || 'percent';
+        effectiveValue = Number(branchSetting.defaultDiscountValue || 0);
+      }
+    }
+
+    const resolvedDisc = resolveOrderDiscount(subtotal, effectiveDiscount, effectiveType, effectiveValue);
+    const disc = resolvedDisc.discountAmount;
     const taxPct = Number(taxPercent) || 0;
     const taxableAmount = Math.max(0, subtotal - disc);
     const taxAmount = (taxableAmount * taxPct) / 100;
@@ -241,6 +283,8 @@ export const createOrder = async (req: Request, res: Response) => {
       orderDate: new Date(),
       expectedDeliveryDate: deliveryDate,
       discount: disc,
+      discountType: resolvedDisc.discountType,
+      discountValue: resolvedDisc.discountValue,
       taxPercent: taxPct,
       taxAmount,
       subtotal,
@@ -450,7 +494,7 @@ export const deleteOrder = async (req: Request, res: Response) => {
 
 export const updateOrder = async (req: Request, res: Response) => {
   try {
-    const { items, status, paymentStatus, paymentMethod, advancePaid, expectedDeliveryDate, notes, discount, orderNumber } = req.body;
+    const { items, status, paymentStatus, paymentMethod, advancePaid, expectedDeliveryDate, notes, discount, discountType, discountValue, orderNumber } = req.body;
     const order = await Order.findById(req.params.id);
 
     if (!order) {
@@ -478,15 +522,29 @@ export const updateOrder = async (req: Request, res: Response) => {
       });
 
       const subtotal = normalizedItems.reduce((sum: number, item: any) => sum + item.subtotal, 0);
-      const disc = Number(discount !== undefined ? discount : order.discount || 0);
-      order.discount = disc;
+      const resolvedDisc = resolveOrderDiscount(
+        subtotal,
+        discount !== undefined ? discount : order.discount,
+        discountType !== undefined ? discountType : order.discountType,
+        discountValue !== undefined ? discountValue : order.discountValue
+      );
+      order.discount = resolvedDisc.discountAmount;
+      order.discountType = resolvedDisc.discountType;
+      order.discountValue = resolvedDisc.discountValue;
       order.subtotal = subtotal;
-      order.totalAmount = Math.max(0, subtotal - disc);
+      order.totalAmount = Math.max(0, subtotal - resolvedDisc.discountAmount);
       order.items = normalizedItems;
-    } else if (discount !== undefined) {
-      const disc = Number(discount);
-      order.discount = disc;
-      order.totalAmount = Math.max(0, order.subtotal - disc);
+    } else if (discount !== undefined || discountType !== undefined || discountValue !== undefined) {
+      const resolvedDisc = resolveOrderDiscount(
+        order.subtotal,
+        discount !== undefined ? discount : order.discount,
+        discountType !== undefined ? discountType : order.discountType,
+        discountValue !== undefined ? discountValue : order.discountValue
+      );
+      order.discount = resolvedDisc.discountAmount;
+      order.discountType = resolvedDisc.discountType;
+      order.discountValue = resolvedDisc.discountValue;
+      order.totalAmount = Math.max(0, order.subtotal - resolvedDisc.discountAmount);
     }
 
     if (status) order.status = status;

@@ -200,7 +200,11 @@ export const generateInvoicePDFBuffer = async (order: any, setting?: any): Promi
 
       if (Number(order.discount) > 0) {
         sumY += 14;
-        doc.text('Discount:', summaryLeft, sumY, { width: 100, align: 'left' });
+        const discLabel =
+          order.discountType === 'percent' && order.discountValue
+            ? `Discount (${order.discountValue}%):`
+            : 'Discount:';
+        doc.text(discLabel, summaryLeft, sumY, { width: 100, align: 'left' });
         doc.text(`- Rs. ${toAmount(order.discount)}`, summaryLeft + 100, sumY, { width: 95, align: 'right' });
       }
 

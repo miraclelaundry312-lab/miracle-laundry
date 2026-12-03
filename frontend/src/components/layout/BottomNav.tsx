@@ -173,7 +173,7 @@ export const BottomNav: React.FC = () => {
       {/* Fixed Bottom Nav Bar */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-around z-30 px-2 shadow-lg">
         <NavLink
-          to={isAdminMode ? '/admin' : '/dashboard'}
+          to={isAdminMode ? '/admin/branch' : '/dashboard'}
           onClick={() => setShowMoreMenu(false)}
           className={({ isActive }) =>
             `flex flex-col items-center justify-center w-16 h-12 rounded-xl transition-colors ${

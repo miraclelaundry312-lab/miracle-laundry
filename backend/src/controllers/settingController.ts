@@ -41,6 +41,8 @@ export const updateSettings = async (req: Request, res: Response) => {
       upiId,
       gpayNumber,
       paymentQrUrl,
+      defaultDiscountType,
+      defaultDiscountValue,
     } = req.body;
 
     if (shopName !== undefined) setting.shopName = shopName;
@@ -58,6 +60,14 @@ export const updateSettings = async (req: Request, res: Response) => {
     if (upiId !== undefined) setting.upiId = upiId;
     if (gpayNumber !== undefined) setting.gpayNumber = gpayNumber;
     if (paymentQrUrl !== undefined) setting.paymentQrUrl = paymentQrUrl;
+    if (defaultDiscountType === 'percent' || defaultDiscountType === 'fixed') {
+      setting.defaultDiscountType = defaultDiscountType;
+    }
+    if (defaultDiscountValue !== undefined) {
+      const rawVal = Math.max(0, Number(defaultDiscountValue) || 0);
+      setting.defaultDiscountValue =
+        setting.defaultDiscountType === 'percent' ? Math.min(100, rawVal) : rawVal;
+    }
 
     await setting.save();
 

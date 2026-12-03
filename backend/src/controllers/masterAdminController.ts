@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import BranchRegistry from '../models/BranchRegistry';
 import Service from '../models/Service';
+import Setting from '../models/Setting';
 import { calculateLocalBranchSummary } from './branchController';
 
 /**
@@ -52,6 +53,11 @@ const fetchSingleBranchSummary = async (branch: any) => {
         managerName: branch.managerName,
         isSelf: true,
         isActive: branch.isActive,
+        defaultDiscountType: summary.defaultDiscountType || branch.defaultDiscountType || 'percent',
+        defaultDiscountValue:
+          summary.defaultDiscountValue !== undefined
+            ? Number(summary.defaultDiscountValue)
+            : Number(branch.defaultDiscountValue || 0),
         status: 'online',
         pingMs,
         summary,
@@ -65,6 +71,8 @@ const fetchSingleBranchSummary = async (branch: any) => {
         location: branch.location,
         isSelf: true,
         isActive: branch.isActive,
+        defaultDiscountType: branch.defaultDiscountType || 'percent',
+        defaultDiscountValue: Number(branch.defaultDiscountValue || 0),
         status: 'offline',
         error: err.message,
         summary: null,
@@ -104,6 +112,8 @@ const fetchSingleBranchSummary = async (branch: any) => {
         managerName: branch.managerName,
         isSelf: false,
         isActive: branch.isActive,
+        defaultDiscountType: branch.defaultDiscountType || 'percent',
+        defaultDiscountValue: Number(branch.defaultDiscountValue || 0),
         status: 'offline',
         pingMs,
         error: `HTTP ${res.status}: ${errText.substring(0, 100) || 'Error'}`,
@@ -122,6 +132,11 @@ const fetchSingleBranchSummary = async (branch: any) => {
       managerName: branch.managerName,
       isSelf: false,
       isActive: branch.isActive,
+      defaultDiscountType: data.defaultDiscountType || branch.defaultDiscountType || 'percent',
+      defaultDiscountValue:
+        data.defaultDiscountValue !== undefined
+          ? Number(data.defaultDiscountValue)
+          : Number(branch.defaultDiscountValue || 0),
       status: 'online',
       pingMs,
       summary: data,
@@ -137,6 +152,8 @@ const fetchSingleBranchSummary = async (branch: any) => {
       managerName: branch.managerName,
       isSelf: false,
       isActive: branch.isActive,
+      defaultDiscountType: branch.defaultDiscountType || 'percent',
+      defaultDiscountValue: Number(branch.defaultDiscountValue || 0),
       status: 'offline',
       error: err.name === 'AbortError' ? 'Connection Timed Out (4.5s)' : err.message,
       summary: null,
@@ -580,6 +597,86 @@ export const proxyToBranch = async (req: Request, res: Response) => {
       message: isTimeout
         ? 'Remote branch took too long to respond (12s timeout). If on Render free tier, it may be waking up—please retry.'
         : error.message || 'Failed to reach remote branch',
+    });
+  }
+};
+
+/**
+ * 9. Set & Sync Default Order Discount for a Specific Branch
+ */
+export const updateBranchDiscount = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { discountType = 'percent', discountValue = 0 } = req.body;
+
+    const branch = await BranchRegistry.findById(id);
+    if (!branch) {
+      return res.status(404).json({ success: false, message: 'Branch not found' });
+    }
+
+    const normalizedType: 'percent' | 'fixed' = discountType === 'fixed' ? 'fixed' : 'percent';
+    const rawVal = Math.max(0, Number(discountValue) || 0);
+    const normalizedVal = normalizedType === 'percent' ? Math.min(100, rawVal) : rawVal;
+
+    if (branch.isSelf) {
+      let setting = await Setting.findOne();
+      if (!setting) setting = new Setting();
+      setting.defaultDiscountType = normalizedType;
+      setting.defaultDiscountValue = normalizedVal;
+      await setting.save();
+    } else {
+      const cleanUrl = normalizeBranchUrl(branch.url);
+      const targetUrl = `${cleanUrl}/api/branch/sync-discount`;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+
+      const resp = await fetch(targetUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-branch-key': branch.apiKey || 'miracle-secret-key-2026',
+        },
+        body: JSON.stringify({ discountType: normalizedType, discountValue: normalizedVal }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (!resp.ok) {
+        const errText = await resp.text().catch(() => '');
+        return res.status(502).json({
+          success: false,
+          message: `Failed to sync discount to "${branch.name}" (HTTP ${resp.status}: ${errText.slice(0, 120) || 'Rejected'}).`,
+        });
+      }
+      await parseBranchJson(resp, targetUrl);
+    }
+
+    branch.defaultDiscountType = normalizedType;
+    branch.defaultDiscountValue = normalizedVal;
+    branch.lastSyncedAt = new Date();
+    await branch.save();
+
+    const label = normalizedVal === 0
+      ? 'No default discount'
+      : normalizedType === 'percent'
+      ? `${normalizedVal}%`
+      : `₹${normalizedVal}`;
+
+    return res.json({
+      success: true,
+      message: `Default discount (${label}) applied to "${branch.name}"!`,
+      branch,
+      defaultDiscountType: normalizedType,
+      defaultDiscountValue: normalizedVal,
+    });
+  } catch (error: any) {
+    console.error('[Update Branch Discount Error]:', error);
+    return res.status(500).json({
+      success: false,
+      message:
+        error.name === 'AbortError'
+          ? 'Branch timed out while updating discount. Please retry.'
+          : error.message || 'Failed to update branch discount',
     });
   }
 };

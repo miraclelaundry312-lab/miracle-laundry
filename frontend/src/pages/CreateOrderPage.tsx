@@ -95,7 +95,8 @@ export const CreateOrderPage: React.FC = () => {
   >([]);
 
   // Pricing & Discounts
-  const [discount, setDiscount] = useState<number>(0);
+  const [discountType, setDiscountType] = useState<'fixed' | 'percent'>('percent');
+  const [discountValue, setDiscountValue] = useState<number>(0);
   const [taxPercent, setTaxPercent] = useState<number>(0);
   const [advancePaid, setAdvancePaid] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'UPI'>('Cash');
@@ -122,6 +123,12 @@ export const CreateOrderPage: React.FC = () => {
         if (setRes.success) {
           setSetting(setRes.setting);
           setTaxPercent(0);
+          if (setRes.setting?.defaultDiscountType === 'fixed' || setRes.setting?.defaultDiscountType === 'percent') {
+            setDiscountType(setRes.setting.defaultDiscountType);
+          }
+          if (setRes.setting?.defaultDiscountValue !== undefined) {
+            setDiscountValue(Math.max(0, Number(setRes.setting.defaultDiscountValue) || 0));
+          }
         }
 
         if (itemRes.success && Array.isArray(itemRes.items) && itemRes.items.length > 0) {
@@ -390,6 +397,10 @@ export const CreateOrderPage: React.FC = () => {
 
   // Calculations
   const subtotal = orderItems.reduce((acc, item) => acc + item.subtotal, 0);
+  const discount =
+    discountType === 'percent'
+      ? Math.round((subtotal * Math.min(100, Math.max(0, discountValue))) / 100)
+      : Math.min(subtotal, Math.max(0, discountValue));
   const taxableAmount = Math.max(0, subtotal - discount);
   const taxAmount = (taxableAmount * taxPercent) / 100;
   const totalAmount = Math.round(taxableAmount + taxAmount);
@@ -444,6 +455,8 @@ export const CreateOrderPage: React.FC = () => {
         items: orderItems,
         expectedDeliveryDate,
         discount,
+        discountType,
+        discountValue,
         taxPercent,
         advancePaid,
         paymentMethod: advancePaid > 0 ? paymentMethod : 'Pending',
@@ -841,16 +854,66 @@ export const CreateOrderPage: React.FC = () => {
                 <span className="font-bold text-slate-900 dark:text-white">{currencySymbol}{subtotal}</span>
               </div>
 
-              {/* Discount Input */}
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-slate-600 dark:text-slate-400">Discount ({currencySymbol})</span>
-                <input
-                  type="number"
-                  min="0"
-                  value={discount}
-                  onChange={(e) => setDiscount(Math.max(0, Number(e.target.value)))}
-                  className="w-24 px-2 py-1 text-right font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white outline-none"
-                />
+              {/* Discount Input (% or ₹, editable per order, pre-filled from branch setting) */}
+              <div className="space-y-1">
+                <div className="flex justify-between items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-slate-600 dark:text-slate-400">Discount</span>
+                    <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDiscountType('percent');
+                          setDiscountValue((prev) => Math.min(100, Math.max(0, prev)));
+                        }}
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-black transition-all ${
+                          discountType === 'percent'
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        %
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDiscountType('fixed')}
+                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-black transition-all ${
+                          discountType === 'fixed'
+                            ? 'bg-emerald-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {currencySymbol}
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="number"
+                    min="0"
+                    max={discountType === 'percent' ? 100 : undefined}
+                    step="any"
+                    value={discountValue}
+                    onChange={(e) => {
+                      const val = Math.max(0, Number(e.target.value) || 0);
+                      setDiscountValue(discountType === 'percent' ? Math.min(100, val) : val);
+                    }}
+                    className="w-24 px-2 py-1 text-right font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white outline-none"
+                  />
+                </div>
+                {(discount > 0 || Number(setting?.defaultDiscountValue || 0) > 0) && (
+                  <div className="flex justify-between items-center text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                    <span>
+                      {Number(setting?.defaultDiscountValue || 0) > 0
+                        ? `Branch default: ${
+                            setting?.defaultDiscountType === 'fixed'
+                              ? `${currencySymbol}${setting?.defaultDiscountValue}`
+                              : `${setting?.defaultDiscountValue}%`
+                          }`
+                        : 'Discount applied'}
+                    </span>
+                    {discount > 0 && <span>-{currencySymbol}{discount}</span>}
+                  </div>
+                )}
               </div>
 
               {/* GST Tax % Input (Default 0%) */}

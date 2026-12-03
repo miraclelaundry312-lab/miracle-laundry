@@ -218,7 +218,9 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
               </div>
               {order.discount > 0 && (
                 <div className="flex justify-between text-emerald-600">
-                  <span>Discount:</span>
+                  <span>
+                    Discount{order.discountType === 'percent' && order.discountValue ? ` (${order.discountValue}%)` : ''}:
+                  </span>
                   <span>-{currencySymbol}{order.discount}</span>
                 </div>
               )}

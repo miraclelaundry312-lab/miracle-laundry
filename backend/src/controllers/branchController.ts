@@ -125,6 +125,8 @@ export const calculateLocalBranchSummary = async () => {
     currencyCode: setting?.currencyCode || 'INR',
     phone: setting?.phone || '',
     address: setting?.address || '',
+    defaultDiscountType: setting?.defaultDiscountType || 'percent',
+    defaultDiscountValue: Number(setting?.defaultDiscountValue || 0),
     todaySales,
     monthSales,
     totalRevenue,
@@ -142,19 +144,28 @@ export const calculateLocalBranchSummary = async () => {
 };
 
 /**
+ * Verify shared Master/Branch API key for remote branch admin actions.
+ */
+const isAuthorizedBranchRequest = (req: Request): boolean => {
+  const masterSecret = process.env.BRANCH_API_KEY || process.env.MASTER_ADMIN_KEY || 'miracle-secret-key-2026';
+  const providedKey =
+    (req.headers['x-branch-key'] as string) ||
+    req.headers['authorization']?.replace(/^Bearer\s+/i, '') ||
+    (req.query.key as string);
+
+  if (masterSecret && providedKey !== masterSecret && req.ip !== '127.0.0.1' && req.ip !== '::1') {
+    return false;
+  }
+  return true;
+};
+
+/**
  * Public/Authorized Summary API for this branch.
  * Called by the Master Admin Aggregator.
  */
 export const getBranchSummary = async (req: Request, res: Response) => {
   try {
-    const masterSecret = process.env.BRANCH_API_KEY || process.env.MASTER_ADMIN_KEY || 'miracle-secret-key-2026';
-    const providedKey =
-      (req.headers['x-branch-key'] as string) ||
-      (req.headers['authorization']?.replace(/^Bearer\s+/i, '')) ||
-      (req.query.key as string);
-
-    // If masterSecret is set, verify authorization (allow local bypass or matching key)
-    if (masterSecret && providedKey !== masterSecret && req.ip !== '127.0.0.1' && req.ip !== '::1') {
+    if (!isAuthorizedBranchRequest(req)) {
       return res.status(401).json({ success: false, message: 'Unauthorized branch access' });
     }
 
@@ -172,13 +183,7 @@ export const getBranchSummary = async (req: Request, res: Response) => {
  */
 export const syncBranchPricing = async (req: Request, res: Response) => {
   try {
-    const masterSecret = process.env.BRANCH_API_KEY || process.env.MASTER_ADMIN_KEY || 'miracle-secret-key-2026';
-    const providedKey =
-      (req.headers['x-branch-key'] as string) ||
-      (req.headers['authorization']?.replace(/^Bearer\s+/i, '')) ||
-      (req.query.key as string);
-
-    if (masterSecret && providedKey !== masterSecret && req.ip !== '127.0.0.1' && req.ip !== '::1') {
+    if (!isAuthorizedBranchRequest(req)) {
       return res.status(401).json({ success: false, message: 'Unauthorized branch access' });
     }
 
@@ -211,5 +216,40 @@ export const syncBranchPricing = async (req: Request, res: Response) => {
   } catch (error: any) {
     console.error('[Branch Price Sync Error]:', error);
     res.status(500).json({ success: false, message: error.message || 'Failed to sync branch pricing' });
+  }
+};
+
+/**
+ * Sync / Update Default Order Discount on this Branch.
+ * Called by Master Admin when setting per-branch % or fixed ₹ discount.
+ */
+export const syncBranchDiscount = async (req: Request, res: Response) => {
+  try {
+    if (!isAuthorizedBranchRequest(req)) {
+      return res.status(401).json({ success: false, message: 'Unauthorized branch access' });
+    }
+
+    const { discountType = 'percent', discountValue = 0 } = req.body;
+    const normalizedType: 'percent' | 'fixed' = discountType === 'fixed' ? 'fixed' : 'percent';
+    const rawVal = Math.max(0, Number(discountValue) || 0);
+    const normalizedVal = normalizedType === 'percent' ? Math.min(100, rawVal) : rawVal;
+
+    let setting = await Setting.findOne();
+    if (!setting) {
+      setting = new Setting();
+    }
+    setting.defaultDiscountType = normalizedType;
+    setting.defaultDiscountValue = normalizedVal;
+    await setting.save();
+
+    res.json({
+      success: true,
+      message: 'Branch default discount updated successfully',
+      defaultDiscountType: setting.defaultDiscountType,
+      defaultDiscountValue: setting.defaultDiscountValue,
+    });
+  } catch (error: any) {
+    console.error('[Branch Discount Sync Error]:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to sync branch discount' });
   }
 };

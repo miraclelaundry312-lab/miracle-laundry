@@ -46,6 +46,8 @@ export interface IOrder extends Document {
   expectedDeliveryDate: Date;
   deliveredAt?: Date;
   discount: number;
+  discountType?: 'fixed' | 'percent';
+  discountValue?: number;
   taxPercent: number;
   taxAmount: number;
   subtotal: number;
@@ -107,6 +109,8 @@ const OrderSchema: Schema = new Schema(
     expectedDeliveryDate: { type: Date, required: true },
     deliveredAt: { type: Date },
     discount: { type: Number, default: 0 },
+    discountType: { type: String, enum: ['fixed', 'percent'], default: 'fixed' },
+    discountValue: { type: Number, default: 0 },
     taxPercent: { type: Number, default: 0 },
     taxAmount: { type: Number, default: 0 },
     subtotal: { type: Number, required: true },

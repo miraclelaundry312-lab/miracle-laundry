@@ -39,7 +39,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed = false, onToggleC
   }, [location.pathname]);
 
   const mainNavItems = [
-    { label: isAdminMode ? 'Chain Dashboard' : 'Dashboard', path: isAdminMode ? '/admin' : '/dashboard', icon: LayoutDashboard },
+    { label: isAdminMode ? 'Branch Dashboard' : 'Dashboard', path: isAdminMode ? '/admin/branch' : '/dashboard', icon: LayoutDashboard },
     { label: 'New Order', path: '/orders/new', icon: PlusCircle },
     { label: 'Orders', path: '/orders', icon: ShoppingBag, end: true },
     { label: 'Staff & Attendance', path: '/staff', icon: Users },

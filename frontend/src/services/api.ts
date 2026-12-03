@@ -1776,3 +1776,13 @@ export const broadcastPricingApi = async (payload: { services: any[]; promoNote?
     body: JSON.stringify(payload),
   });
 };
+
+export const updateBranchDiscountApi = async (
+  branchId: string,
+  payload: { discountType: 'percent' | 'fixed'; discountValue: number }
+) => {
+  return fetchApi(`/master-admin/branches/${branchId}/discount`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+};
