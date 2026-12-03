@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useBranch } from '../context/BranchContext';
 import { updateBranchDiscountApi } from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { BranchDataNode } from '../types';
+import { getBranchLaunchUrl } from '../utils/branchUrl';
 import {
   Building2,
   MapPin,
   Phone,
   User,
   RefreshCw,
-  ArrowRight,
+  ArrowUpRight,
   Percent,
   Check,
   Tag,
@@ -23,9 +23,8 @@ interface DiscountDraft {
 }
 
 export const AdminPortalPage: React.FC = () => {
-  const { branches, isLoading, refreshBranchData, setSelectedBranchId, setIsAdminMode } = useBranch();
+  const { branches, isLoading, refreshBranchData, setIsAdminMode } = useBranch();
   const { showToast } = useToast();
-  const navigate = useNavigate();
 
   const [drafts, setDrafts] = useState<Record<string, DiscountDraft>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -56,9 +55,8 @@ export const AdminPortalPage: React.FC = () => {
   }, [branches]);
 
   const handleOpenBranch = (branch: BranchDataNode) => {
-    setIsAdminMode(true);
-    setSelectedBranchId(branch._id);
-    navigate('/admin/branch');
+    const targetUrl = getBranchLaunchUrl(branch);
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleDraftChange = (branchId: string, patch: Partial<DiscountDraft>) => {
@@ -129,7 +127,7 @@ export const AdminPortalPage: React.FC = () => {
             Available Branches
           </h1>
           <p className="text-xs sm:text-sm text-indigo-200/85">
-            Open any branch app with single login or configure default bill discounts per branch.
+            Open any branch&apos;s live POS URL in a new tab or configure default bill discounts per branch.
           </p>
         </div>
 
@@ -305,13 +303,13 @@ export const AdminPortalPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Open Branch App CTA */}
+                {/* Open Branch App CTA (Opens Original Branch URL in New Tab) */}
                 <button
                   onClick={() => handleOpenBranch(branch)}
                   className="w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-black shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 active:scale-[0.99] transition-all"
                 >
                   <span>Open {branch.name}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowUpRight className="w-4 h-4" />
                 </button>
               </div>
             );

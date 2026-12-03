@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { BranchProvider, useBranch } from './context/BranchContext';
 import { Building2 } from 'lucide-react';
+import { getBranchLaunchUrl } from './utils/branchUrl';
 
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
@@ -154,8 +155,7 @@ const BranchRouteWrapper: React.FC<{ children: React.ReactNode }> = ({ children 
 
 // Standalone Consolidated Overview View (kept accessible from Admin Portal)
 const AdminOverviewWrapper: React.FC = () => {
-  const { masterData, setSelectedBranchId, setIsAdminMode, refreshBranchData } = useBranch();
-  const navigate = useNavigate();
+  const { branches, masterData, setIsAdminMode, refreshBranchData } = useBranch();
 
   React.useEffect(() => {
     setIsAdminMode(true);
@@ -166,9 +166,10 @@ const AdminOverviewWrapper: React.FC = () => {
     <MasterChainDashboardView
       data={masterData}
       onSelectBranch={(id) => {
-        setIsAdminMode(true);
-        setSelectedBranchId(id);
-        navigate('/admin/branch');
+        const branch = branches.find((b) => b._id === id);
+        if (branch) {
+          window.open(getBranchLaunchUrl(branch), '_blank', 'noopener,noreferrer');
+        }
       }}
     />
   );
