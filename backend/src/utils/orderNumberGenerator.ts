@@ -12,14 +12,19 @@ export const generateOrderNumber = async (): Promise<string> => {
     // fallback
   }
 
-  // Find max numerical order number in database (e.g. from ORD-411/26 or ORD-411)
+  // Find max numerical order number in database (supports custom branch invoicePrefix like ML2-1/26)
+  const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const prefixRegex = new RegExp(`^${escapedPrefix}(\\d+)`, 'i');
   const orders = await Order.find({}, { orderNumber: 1 });
   let maxNum = 0;
   orders.forEach((o) => {
     if (o.orderNumber) {
-      const match = o.orderNumber.match(/ORD-(\d+)/i) || o.orderNumber.match(/(\d+)/);
+      const match =
+        o.orderNumber.match(prefixRegex) ||
+        o.orderNumber.match(/-(\d+)/) ||
+        o.orderNumber.match(/(\d+)/);
       if (match) {
-        const num = parseInt(match[1]);
+        const num = parseInt(match[1], 10);
         if (!isNaN(num) && num > maxNum) {
           maxNum = num;
         }

@@ -122,7 +122,7 @@ export const CreateOrderPage: React.FC = () => {
         if (custRes.success) setCustomers(custRes.customers);
         if (setRes.success) {
           setSetting(setRes.setting);
-          setTaxPercent(0);
+          setTaxPercent(Math.max(0, Number(setRes.setting?.gstPercentage || 0)));
           if (setRes.setting?.defaultDiscountType === 'fixed' || setRes.setting?.defaultDiscountType === 'percent') {
             setDiscountType(setRes.setting.defaultDiscountType);
           }
