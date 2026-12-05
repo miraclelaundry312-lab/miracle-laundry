@@ -44,7 +44,14 @@ export const BranchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isAdminMode, setIsAdminModeState] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const path = window.location.pathname;
-      if (path.startsWith('/admin') || path.startsWith('/super-admin') || path.startsWith('/hq')) {
+      if (
+        path.startsWith('/admin') ||
+        path.startsWith('/super-admin') ||
+        path.startsWith('/hq') ||
+        path.startsWith('/master-admin') ||
+        path.startsWith('/dev-branches')
+      ) {
+        sessionStorage.setItem('ml_admin_mode', 'true');
         return true;
       }
       return sessionStorage.getItem('ml_admin_mode') === 'true';

@@ -27,6 +27,7 @@ export const AdminPortalPage: React.FC = () => {
   const { showToast } = useToast();
 
   const [drafts, setDrafts] = useState<Record<string, DiscountDraft>>({});
+  const [dirtyIds, setDirtyIds] = useState<Record<string, boolean>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export const AdminPortalPage: React.FC = () => {
     setDrafts((prev) => {
       const next: Record<string, DiscountDraft> = { ...prev };
       branches.forEach((b) => {
+        if (dirtyIds[b._id] || savingId === b._id) return;
         const type: 'percent' | 'fixed' =
           b.defaultDiscountType === 'fixed' || b.summary?.defaultDiscountType === 'fixed'
             ? 'fixed'
@@ -46,9 +48,7 @@ export const AdminPortalPage: React.FC = () => {
           b.defaultDiscountValue !== undefined
             ? b.defaultDiscountValue
             : Number(b.summary?.defaultDiscountValue || 0);
-        if (!next[b._id]) {
-          next[b._id] = { type, value: String(val) };
-        }
+        next[b._id] = { type, value: String(val) };
       });
       return next;
     });
@@ -60,6 +60,7 @@ export const AdminPortalPage: React.FC = () => {
   };
 
   const handleDraftChange = (branchId: string, patch: Partial<DiscountDraft>) => {
+    setDirtyIds((prev) => ({ ...prev, [branchId]: true }));
     setDrafts((prev) => ({
       ...prev,
       [branchId]: {
@@ -84,7 +85,11 @@ export const AdminPortalPage: React.FC = () => {
 
       if (res && res.success) {
         showToast(res.message || `Discount updated for ${branch.name}`, 'success');
-        handleDraftChange(branch._id, { value: String(finalVal), type: draft.type });
+        setDirtyIds((prev) => ({ ...prev, [branch._id]: false }));
+        setDrafts((prev) => ({
+          ...prev,
+          [branch._id]: { type: draft.type, value: String(finalVal) },
+        }));
         await refreshBranchData();
       } else {
         showToast(res?.message || `Failed to update discount for ${branch.name}`, 'error');

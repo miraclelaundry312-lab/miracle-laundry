@@ -1,6 +1,14 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Admin } from '../types';
-import { getAuthToken, setAuthToken, removeAuthToken, getMe, loginAdmin } from '../services/api';
+import {
+  getAuthToken,
+  setAuthToken,
+  removeAuthToken,
+  getMe,
+  loginAdmin,
+  setActiveRemoteBranchId,
+  clearApiCache,
+} from '../services/api';
 
 interface AuthContextType {
   admin: Admin | null;
@@ -56,6 +64,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = () => {
     removeAuthToken();
+    setActiveRemoteBranchId(null);
+    clearApiCache();
     setAdmin(null);
   };
 

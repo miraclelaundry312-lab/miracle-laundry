@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Navigate, NavLink, useNavigate } from 'react-router-dom';
+import { Navigate, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import {
@@ -17,6 +17,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
   const { isAuthenticated, isLoading, admin, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -32,7 +33,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   const navItems = [

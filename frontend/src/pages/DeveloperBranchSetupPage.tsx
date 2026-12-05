@@ -111,7 +111,7 @@ export const DeveloperBranchSetupPage: React.FC = () => {
   const handleOpenAddModal = () => {
     setEditingBranch(null);
     setFormName('');
-    setFormCode(`ML-0${branches.length + 1}`);
+    setFormCode(`ML-${String(branches.length + 1).padStart(2, '0')}`);
     setFormUrl('');
     setFormApiKey('miracle-secret-key-2026');
     setFormLocation('');

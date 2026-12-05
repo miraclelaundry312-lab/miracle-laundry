@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { WashingMachine, Lock, User, Eye, EyeOff, Sparkles, CheckCircle2 } from 'lucide-react';
 
@@ -13,6 +13,7 @@ export const LoginPage: React.FC = () => {
 
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,8 +23,15 @@ export const LoginPage: React.FC = () => {
     try {
       const success = await login({ username, password, rememberMe });
       if (success) {
+        const fromPath = (location.state as any)?.from?.pathname;
         const isAdminTarget = sessionStorage.getItem('ml_admin_mode') === 'true';
-        navigate(isAdminTarget ? '/admin' : '/dashboard');
+        const targetPath =
+          fromPath && fromPath !== '/login'
+            ? fromPath
+            : isAdminTarget
+            ? '/admin'
+            : '/dashboard';
+        navigate(targetPath, { replace: true });
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Invalid admin credentials');

@@ -528,11 +528,14 @@ export const updateOrder = async (req: Request, res: Response) => {
         discountType !== undefined ? discountType : order.discountType,
         discountValue !== undefined ? discountValue : order.discountValue
       );
+      const taxable = Math.max(0, subtotal - resolvedDisc.discountAmount);
+      const taxAmount = (taxable * (order.taxPercent || 0)) / 100;
       order.discount = resolvedDisc.discountAmount;
       order.discountType = resolvedDisc.discountType;
       order.discountValue = resolvedDisc.discountValue;
       order.subtotal = subtotal;
-      order.totalAmount = Math.max(0, subtotal - resolvedDisc.discountAmount);
+      order.taxAmount = taxAmount;
+      order.totalAmount = Math.round(taxable + taxAmount);
       order.items = normalizedItems;
     } else if (discount !== undefined || discountType !== undefined || discountValue !== undefined) {
       const resolvedDisc = resolveOrderDiscount(
@@ -541,10 +544,13 @@ export const updateOrder = async (req: Request, res: Response) => {
         discountType !== undefined ? discountType : order.discountType,
         discountValue !== undefined ? discountValue : order.discountValue
       );
+      const taxable = Math.max(0, order.subtotal - resolvedDisc.discountAmount);
+      const taxAmount = (taxable * (order.taxPercent || 0)) / 100;
       order.discount = resolvedDisc.discountAmount;
       order.discountType = resolvedDisc.discountType;
       order.discountValue = resolvedDisc.discountValue;
-      order.totalAmount = Math.max(0, order.subtotal - resolvedDisc.discountAmount);
+      order.taxAmount = taxAmount;
+      order.totalAmount = Math.round(taxable + taxAmount);
     }
 
     if (status) order.status = status;
