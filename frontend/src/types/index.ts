@@ -131,6 +131,7 @@ export interface Setting {
   _id?: string;
   shopName: string;
   shopTagline?: string;
+  managerName?: string;
   logoUrl?: string;
   phone: string;
   email: string;
@@ -242,7 +243,11 @@ export interface BranchRegistry {
 
 export interface BranchSummaryStats {
   branchName: string;
+  shopName?: string;
   branchCode: string;
+  phone?: string;
+  address?: string;
+  managerName?: string;
   currencySymbol: string;
   defaultDiscountType?: 'percent' | 'fixed';
   defaultDiscountValue?: number;

@@ -4,13 +4,17 @@ import Payment from '../models/Payment';
 import Customer from '../models/Customer';
 import Setting from '../models/Setting';
 import Service from '../models/Service';
+import Admin from '../models/Admin';
 
 /**
  * Calculates current branch summary directly from MongoDB.
  * Reusable for local branch queries and HTTP endpoint.
  */
 export const calculateLocalBranchSummary = async () => {
-  const setting = await Setting.findOne();
+  const [setting, primaryAdmin] = await Promise.all([
+    Setting.findOne().lean(),
+    Admin.findOne().select('name').lean(),
+  ]);
   const branchName = process.env.BRANCH_NAME || setting?.shopName || 'Miracle Laundry 1';
   const branchCode = process.env.BRANCH_CODE || 'ML-01';
 
@@ -120,11 +124,13 @@ export const calculateLocalBranchSummary = async () => {
   return {
     success: true,
     branchName,
+    shopName: setting?.shopName || '',
     branchCode,
     currencySymbol: setting?.currencySymbol || '₹',
     currencyCode: setting?.currencyCode || 'INR',
     phone: setting?.phone || '',
     address: setting?.address || '',
+    managerName: setting?.managerName || primaryAdmin?.name || '',
     defaultDiscountType: setting?.defaultDiscountType || 'percent',
     defaultDiscountValue: Number(setting?.defaultDiscountValue || 0),
     todaySales,

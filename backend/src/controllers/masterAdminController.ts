@@ -33,6 +33,26 @@ const parseBranchJson = async (response: globalThis.Response, targetUrl: string)
 };
 
 /**
+ * Prefer live shop details from the branch's own Setting over static BranchRegistry fallbacks.
+ */
+const DEFAULT_SEEDED_SHOP_NAME = 'Miracle Laundry & Dry Cleaners';
+
+const resolveLiveBranchFields = (branch: any, summary: any) => {
+  const liveShopName = (summary?.shopName || '').trim();
+  const useLiveName =
+    liveShopName &&
+    liveShopName !== DEFAULT_SEEDED_SHOP_NAME &&
+    liveShopName !== 'Miracle Laundry';
+
+  return {
+    name: useLiveName ? liveShopName : branch.name,
+    location: (summary?.address || '').trim() || branch.location,
+    phone: (summary?.phone || '').trim() || branch.phone,
+    managerName: (summary?.managerName || '').trim() || branch.managerName,
+  };
+};
+
+/**
  * Fetch branch summary from a remote or local branch.
  */
 const fetchSingleBranchSummary = async (branch: any) => {
@@ -43,14 +63,12 @@ const fetchSingleBranchSummary = async (branch: any) => {
     try {
       const summary = await calculateLocalBranchSummary();
       const pingMs = Date.now() - startTime;
+      const liveFields = resolveLiveBranchFields(branch, summary);
       return {
         _id: branch._id,
-        name: branch.name,
+        ...liveFields,
         code: branch.code,
         url: branch.url,
-        location: branch.location,
-        phone: branch.phone,
-        managerName: branch.managerName,
         isSelf: true,
         isActive: branch.isActive,
         defaultDiscountType: summary.defaultDiscountType || branch.defaultDiscountType || 'percent',
@@ -122,14 +140,12 @@ const fetchSingleBranchSummary = async (branch: any) => {
     }
 
     const data: any = await parseBranchJson(res, targetUrl);
+    const liveFields = resolveLiveBranchFields(branch, data);
     return {
       _id: branch._id,
-      name: branch.name,
+      ...liveFields,
       code: branch.code,
       url: branch.url,
-      location: branch.location,
-      phone: branch.phone,
-      managerName: branch.managerName,
       isSelf: false,
       isActive: branch.isActive,
       defaultDiscountType: data.defaultDiscountType || branch.defaultDiscountType || 'percent',

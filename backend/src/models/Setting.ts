@@ -3,6 +3,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 export interface ISetting extends Document {
   shopName: string;
   shopTagline?: string;
+  managerName?: string;
   logoUrl?: string;
   phone: string;
   email: string;
@@ -26,6 +27,7 @@ const SettingSchema: Schema = new Schema(
   {
     shopName: { type: String, required: true, default: 'Miracle Laundry' },
     shopTagline: { type: String, default: 'Laundry & Dry Cleaning Live Studio' },
+    managerName: { type: String, default: '' },
     logoUrl: { type: String, default: '/logo.jpg' },
     phone: { type: String, required: true, default: '+91 98765 43210' },
     email: { type: String, required: true, default: 'contact@miraclelaundry.com' },

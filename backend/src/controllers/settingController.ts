@@ -28,6 +28,7 @@ export const updateSettings = async (req: Request, res: Response) => {
     const {
       shopName,
       shopTagline,
+      managerName,
       logoUrl,
       phone,
       email,
@@ -47,6 +48,7 @@ export const updateSettings = async (req: Request, res: Response) => {
 
     if (shopName !== undefined) setting.shopName = shopName;
     if (shopTagline !== undefined) setting.shopTagline = shopTagline;
+    if (managerName !== undefined) setting.managerName = managerName;
     if (logoUrl !== undefined) setting.logoUrl = logoUrl;
     if (phone !== undefined) setting.phone = phone;
     if (email !== undefined) setting.email = email;

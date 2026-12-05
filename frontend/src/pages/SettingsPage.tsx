@@ -55,6 +55,7 @@ export const SettingsPage: React.FC = () => {
   const [setting, setSetting] = useState<Setting>({
     shopName: 'Miracle Laundry',
     shopTagline: 'Laundry & Dry Cleaning Live Studio',
+    managerName: '',
     logoUrl: '/logo.jpg',
     phone: '+91 98765 43210',
     email: 'contact@miraclelaundry.com',
@@ -314,17 +315,32 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Shop Address *
-            </label>
-            <input
-              type="text"
-              required
-              value={setting.address}
-              onChange={(e) => setSetting({ ...setting, address: e.target.value })}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-brand-500"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Shop Address *
+              </label>
+              <input
+                type="text"
+                required
+                value={setting.address}
+                onChange={(e) => setSetting({ ...setting, address: e.target.value })}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-brand-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Branch Manager Name
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Rajesh Kumar"
+                value={setting.managerName || ''}
+                onChange={(e) => setSetting({ ...setting, managerName: e.target.value })}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-brand-500"
+              />
+            </div>
           </div>
 
           {/* Store Logo Section with Visual Preview & Upload */}
