@@ -7,6 +7,7 @@ import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { connectDB } from './config/db';
 import { seedDatabase } from './seed';
+import Setting from './models/Setting';
 
 // Routes imports
 import authRoutes from './routes/authRoutes';
@@ -50,6 +51,48 @@ app.get('/api/health', (req: Request, res: Response) => {
     message: 'Miracle Laundry API Server is running smoothly',
     timestamp: new Date().toISOString(),
   });
+});
+
+// Dynamic PWA Manifest per Branch so each branch installs with its own app name
+app.get('/manifest.json', async (req: Request, res: Response) => {
+  try {
+    let shopName = process.env.BRANCH_NAME || '';
+    if (!shopName && mongoose.connection.readyState === 1) {
+      const setting = await Setting.findOne().select('shopName').lean();
+      shopName = setting?.shopName || '';
+    }
+    const appName = shopName || 'Miracle Laundry';
+    const shortName = appName.length > 15 ? (process.env.BRANCH_CODE || appName.slice(0, 15)) : appName;
+
+    res.setHeader('Content-Type', 'application/manifest+json');
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.json({
+      id: '/login',
+      short_name: shortName,
+      name: appName,
+      description: `${appName} POS & Management System`,
+      icons: [
+        { src: '/pwa-192.png', type: 'image/png', sizes: '192x192', purpose: 'any' },
+        { src: '/pwa-512.png', type: 'image/png', sizes: '512x512', purpose: 'any' },
+        { src: '/logo.png', type: 'image/png', sizes: '512x512', purpose: 'maskable' },
+      ],
+      start_url: '/login',
+      background_color: '#0f172a',
+      theme_color: '#7c3aed',
+      display: 'standalone',
+      orientation: 'any',
+      scope: '/',
+    });
+  } catch {
+    return res.status(200).json({
+      id: '/login',
+      short_name: 'Miracle Laundry',
+      name: 'Miracle Laundry',
+      start_url: '/login',
+      display: 'standalone',
+      scope: '/',
+    });
+  }
 });
 
 // Database Connection Guard Middleware

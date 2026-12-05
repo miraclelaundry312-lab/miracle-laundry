@@ -176,6 +176,8 @@ const AdminOverviewWrapper: React.FC = () => {
   );
 };
 
+const isAdminStandaloneApp = (import.meta as any).env?.VITE_APP_MODE === 'admin';
+
 export const AppContent: React.FC = () => {
   return (
     <Routes>
@@ -353,8 +355,14 @@ export const AppContent: React.FC = () => {
       />
       <Route path="/dev-branches" element={<Navigate to="/admin/network-setup" replace />} />
 
-      <Route path="/" element={<LandingWebsitePage />} />
-      <Route path="/website" element={<LandingWebsitePage />} />
+      <Route
+        path="/"
+        element={isAdminStandaloneApp ? <Navigate to="/admin" replace /> : <LandingWebsitePage />}
+      />
+      <Route
+        path="/website"
+        element={isAdminStandaloneApp ? <Navigate to="/admin" replace /> : <LandingWebsitePage />}
+      />
       <Route
         path="*"
         element={

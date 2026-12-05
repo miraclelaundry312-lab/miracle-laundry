@@ -14,6 +14,7 @@ export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isAdminStandaloneApp = (import.meta as any).env?.VITE_APP_MODE === 'admin';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,7 +25,7 @@ export const LoginPage: React.FC = () => {
       const success = await login({ username, password, rememberMe });
       if (success) {
         const fromPath = (location.state as any)?.from?.pathname;
-        const isAdminTarget = sessionStorage.getItem('ml_admin_mode') === 'true';
+        const isAdminTarget = isAdminStandaloneApp || sessionStorage.getItem('ml_admin_mode') === 'true';
         const targetPath =
           fromPath && fromPath !== '/login'
             ? fromPath
@@ -56,7 +57,7 @@ export const LoginPage: React.FC = () => {
             Miracle Laundry <Sparkles className="w-4 h-4 text-brand-400 fill-brand-400" />
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Laundry Shop Admin Management System
+            {isAdminStandaloneApp ? 'Multi-Branch Admin Portal' : 'Laundry Shop Admin Management System'}
           </p>
         </div>
 
